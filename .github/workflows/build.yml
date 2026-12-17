@@ -1,0 +1,29 @@
+
+name: Build
+
+on:
+  push:
+    branches: [main, develop]
+
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  build-common:
+    name: Build common modules
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-15
+
+      - name: Compile common modules
+        run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -Iinclude -c src/common/*.c
