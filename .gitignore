@@ -1,0 +1,32 @@
+# IDEs
+.idea/
+.vscode/
+.vs/
+
+# CMake
+cmake-build-*/
+build/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+
+# Compilación C
+*.o
+*.a
+*.so
+*.exe
+*.out
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Sistemas operativos
+.DS_Store
+Thumbs.db
+
+# Logs y temporales
+*.log
+*.tmp
+*.bak
