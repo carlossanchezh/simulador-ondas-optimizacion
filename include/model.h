@@ -1,3 +1,6 @@
+#ifndef MODEL_H
+#define MODEL_H
+
 #include "grid.h"
 
 // Define las propiedades de una capa del medio
@@ -19,3 +22,5 @@ int model_set_layers(Model *model, const Grid *grid, const Layer *layers, int nu
 
 // Libera la memoria del modelo
 void model_free(Model *model);
+
+#endif

@@ -1,3 +1,6 @@
+#ifndef SOURCE_H
+#define SOURCE_H
+
 #include "grid.h"
 
 typedef struct {
@@ -23,3 +26,5 @@ int source_init(Source *source, const Grid *grid, int x, int y, int z, double fr
 
 // Calcula el valor de la señal Ricker en un instante
 double source_ricker(const Source *source, double time);
+
+#endif
