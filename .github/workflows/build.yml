@@ -27,3 +27,20 @@ jobs:
 
       - name: Compile common modules
         run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -Iinclude -c src/common/*.c
+
+  build-baseline:
+    name: Build baseline
+    runs-on: ubuntu-26.04
+    needs: build-common
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-15
+
+      - name: Compile baseline
+        run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/baseline/*.c
