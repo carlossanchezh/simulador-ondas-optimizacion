@@ -43,4 +43,4 @@ jobs:
           sudo apt-get install -y gcc-15
 
       - name: Compile baseline
-        run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/baseline/*.c
+        run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -Iinclude -c src/common/*.c src/baseline/*.c
