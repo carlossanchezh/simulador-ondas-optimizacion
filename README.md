@@ -29,6 +29,17 @@ Donde:
 > [!NOTE]
 > Las tres derivadas espaciales representan cómo varía la onda en cada dirección.
 
+### Modelo del medio
+
+El medio tridimensional se define mediante un conjunto de **capas horizontales**, cada una caracterizada por un espesor y una velocidad de propagación.
+
+Las capas se extienden a lo largo de los ejes X e Y, mientras que su espesor se define en la dirección Z. De esta forma, cada punto de la malla recibe la velocidad correspondiente a la capa a la que pertenece.
+
+El modelo permite representar medios heterogéneos en los que la velocidad de propagación cambia con la profundidad.
+
+> [!WARNING]
+> Las capas deben cubrir toda la profundidad de la malla. El espesor sobrante queda fuera del dominio.
+
 ### Discretización mediante diferencias finitas
 
 La ecuación de onda se resuelve aproximando sus derivadas espaciales y temporales mediante el método de **diferencias finitas**.
@@ -91,7 +102,14 @@ El **laplaciano espacial discretizado** se calcula sumando las aproximaciones de
 <br>
 
 $$
-\begin{aligned} (\nabla_h^2p^n)_{i,j,k}={}& \frac{ -p_{i-2,j,k}^{n} +16p_{i-1,j,k}^{n} -30p_{i,j,k}^{n} +16p_{i+1,j,k}^{n} -p_{i+2,j,k}^{n} }{12\Delta x^2} \\[6pt]&+ \frac{ -p_{i,j-2,k}^{n} +16p_{i,j-1,k}^{n} -30p_{i,j,k}^{n} +16p_{i,j+1,k}^{n} -p_{i,j+2,k}^{n} }{12\Delta y^2} \\[6pt]&+ \frac{ -p_{i,j,k-2}^{n} +16p_{i,j,k-1}^{n} -30p_{i,j,k}^{n} +16p_{i,j,k+1}^{n} -p_{i,j,k+2}^{n} }{12\Delta z^2} \end{aligned}
+\begin{aligned}
+(\nabla_h^2 p^n)_{i,j,k} ={}&
+\frac{-p^n_{i-2,j,k}+16p^n_{i-1,j,k}-30p^n_{i,j,k}+16p^n_{i+1,j,k}-p^n_{i+2,j,k}}{12\Delta x^2}
+\\
+&+\frac{-p^n_{i,j-2,k}+16p^n_{i,j-1,k}-30p^n_{i,j,k}+16p^n_{i,j+1,k}-p^n_{i,j+2,k}}{12\Delta y^2}
+\\
+&+\frac{-p^n_{i,j,k-2}+16p^n_{i,j,k-1}-30p^n_{i,j,k}+16p^n_{i,j,k+1}-p^n_{i,j,k+2}}{12\Delta z^2}
+\end{aligned}
 $$
 
 Donde:
@@ -127,6 +145,16 @@ Esta condición establece un límite para el paso temporal y permite mantener la
 > [!NOTE]
 > En la implementación se aplica un factor de seguridad de 0,9 sobre el límite temporal calculado para utilizar un paso de tiempo más conservador.
 
+### Condiciones de frontera
+
+La simulación utiliza condiciones de **presión fija igual a cero en los límites del dominio**. Debido al stencil espacial de cuarto orden, los dos planos exteriores de cada eje permanecen sin actualizar durante la ejecución, conservando su valor inicial de presión.
+
+Cuando las ondas alcanzan los límites de la malla, podrían producirse reflexiones que hagan que parte de la perturbación vuelva a propagarse hacia el interior del dominio. Estas ondas reflejadas podrían superponerse con las originales e introducir interferencias en el campo de presión.
+
+Este comportamiento debe tenerse en cuenta al interpretar los resultados, especialmente en simulaciones de larga duración o cuando la fuente se encuentra cerca de los límites del dominio.
+
+Para reducir la influencia de este comportamiento, se puede aumentar la extensión de la malla, alejando los límites de la región de interés y retrasando la llegada de posibles ondas reflejadas.
+
 ### Fuente de excitación
 
 La propagación de las ondas se inicia mediante una **fuente puntual** que introduce una perturbación en el medio. Para modelar esta fuente se utiliza la **función de Ricker**, que permite generar un pulso con una forma de onda adecuada para simular una excitación acústica:
@@ -145,6 +173,41 @@ Donde:
 - $t_0$: tiempo de retardo de la fuente.
 - $t$: tiempo actual de simulación.
 
+La perturbación generada por la fuente se incorpora a la ecuación de actualización temporal mediante el término:
+
+$$
+\Delta t^2 s(t_n)
+$$
+
+Por tanto, en el punto de la malla donde se encuentra la fuente, la ecuación de actualización queda:
+
+<br>
+
+$$
+p_{i,j,k}^{n+1}
+=
+2p_{i,j,k}^{n}
+-
+p_{i,j,k}^{n-1}
++
+c_{i,j,k}^{2}\Delta t^{2}
+\left(\nabla_h^{2}p^{n}\right)_{i,j,k}
++
+\Delta t^{2}s(t_n)
+$$
+
+Donde:
+
+- $p_{i,j,k}^{n}$: valor de la presión en el instante de tiempo actual.
+- $p_{i,j,k}^{n+1}$: valor de la presión en el siguiente instante de tiempo.
+- $p_{i,j,k}^{n-1}$: valor de la presión en el instante de tiempo anterior.
+- $n$: índice del instante temporal.
+- $c_{i,j,k}$: velocidad de propagación de la onda en el punto actual de la malla.
+- $\Delta t$: intervalo de tiempo entre dos instantes consecutivos.
+- $(\nabla_h^2p^n)_{i,j,k}$: laplaciano espacial discretizado en el punto y el instante actual.
+- $s(t_n)$: valor de la perturbación generada por la función de Ricker en el instante actual.
+- $t_n=n\Delta t$: instante temporal actual.
+
 ### Implementación y optimización
 
 El simulador está desarrollado en **C** y toma como referencia implementaciones de propagación de ondas mediante diferencias finitas, como *FD3D*.
@@ -158,3 +221,123 @@ Se desarrollan tres implementaciones del simulador:
 - **Optimización paralela:** implementación que utiliza **OpenMP** para distribuir los cálculos entre varios hilos de ejecución y aprovechar los núcleos del procesador.
 
 Las tres implementaciones permiten **comparar el rendimiento** de las diferentes estrategias y evaluar las mejoras obtenidas mediante las técnicas de optimización.
+
+## Tecnologías
+
+### Lenguaje y compilación
+
+- Lenguaje: **C23**
+- Compilador: **GCC**
+
+### Automatización
+
+- Integración continua (CI): **GitHub Actions**
+
+## Instalación y ejecución
+
+### Requisitos
+
+Para compilar y ejecutar el simulador se necesita:
+
+- **GCC** compatible con C23.
+
+### Clonación del repositorio
+
+Para obtener el código fuente del proyecto, se debe clonar el repositorio:
+
+```bash
+git clone https://github.com/carlossanchezh/simulador-ondas-optimizacion.git
+```
+```bash
+cd simulador-ondas-optimizacion
+```
+
+### Compilación
+
+Desde el directorio raíz del repositorio, se puede compilar la implementación baseline mediante el siguiente comando:
+
+```bash
+gcc -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/baseline/*.c -lm -o simulador
+```
+
+Esto genera el ejecutable `simulador` en el directorio raíz del proyecto.
+
+### Ejecución
+
+Una vez compilado el proyecto, se puede iniciar el simulador mediante:
+
+```bash
+./simulador
+```
+
+Durante la ejecución, el programa solicita los parámetros necesarios para configurar la simulación:
+- Dimensiones de la malla y separación entre puntos.
+- Número de capas, espesor y velocidad de propagación de cada una.
+- Número de pasos temporales.
+- Coordenadas de la fuente de excitación.
+- Frecuencia y tiempo de retardo de la fuente.
+
+### Archivo de salida
+
+Al finalizar la simulación, se genera un archivo **CSV** con los valores de presión del último paso temporal en cada punto de la malla.
+
+El archivo contiene las siguientes columnas:
+
+- `x`, `y`, `z`: coordenadas del punto de la malla.
+- `pressure`: valor de la presión acústica en ese punto.
+
+El archivo se genera en el directorio desde el que se ejecuta el simulador.
+
+## Arquitectura
+
+### Organización modular
+
+El programa está desarrollado siguiendo una arquitectura modular, en la que cada componente tiene una responsabilidad específica dentro de la simulación. Esta organización facilita el mantenimiento del código, la reutilización de funcionalidades y el desarrollo de diferentes implementaciones del algoritmo.
+
+Los módulos se distribuyen en dos grupos:
+
+- **Módulos comunes:** contienen las funcionalidades comunes utilizadas por las distintas implementaciones del simulador.
+- **Módulos de implementación:** contienen el programa principal y el algoritmo de propagación de cada implementación del simulador.
+
+#### Módulos comunes
+
+| Módulo | Responsabilidad |
+|---|---|
+| `grid` | Gestión de la malla tridimensional. |
+| `model` | Definición del medio y sus velocidades. |
+| `source` | Configuración y cálculo de la fuente de excitación. |
+| `wave` | Gestión de los campos de presión. |
+| `output` | Generación de los archivos de resultados. |
+
+#### Módulos de implementación
+
+| Módulo | Responsabilidad |
+|---|---|
+| `main` | Configuración y coordinación del programa. |
+| `simulation` | Ejecución del algoritmo de propagación de ondas. |
+
+### Relación entre los módulos
+
+Los módulos comunes proporcionan las estructuras de datos y funcionalidades necesarias para ejecutar la simulación. El módulo `main` utiliza estas funcionalidades para configurar la malla, definir el medio, inicializar la fuente y reservar los campos de presión.
+
+Una vez configurados los datos, `main` llama a `simulation`, que ejecuta el algoritmo de propagación utilizando la información proporcionada por los módulos comunes. 
+
+Finalmente, el módulo `output` se encarga de guardar los resultados de la simulación en un archivo CSV.
+
+### Gestión de memoria
+
+Los datos de la simulación se almacenan en memoria dinámica, ya que su tamaño depende de las dimensiones de la malla.
+
+Durante la inicialización se reserva memoria para el modelo de velocidades y los tres campos de presión utilizados por el algoritmo: anterior, actual y siguiente.
+
+En cada paso temporal, los punteros de estos campos se intercambian para reutilizar la memoria reservada, evitando realizar nuevas asignaciones. Al finalizar la ejecución, se libera toda la memoria dinámica utilizada.
+
+### Implementaciones
+
+El proyecto contempla tres implementaciones del simulador:
+
+- **Baseline:** implementación inicial que sirve como referencia para evaluar el rendimiento.
+- **Secuencial:** versión con optimizaciones secuenciales para mejorar el rendimiento de la ejecución.
+- **Paralela:** versión que utiliza OpenMP para distribuir el cálculo entre varios hilos de ejecución.
+
+Las tres implementaciones comparten los módulos comunes y mantienen el mismo modelo físico y esquema numérico, lo que permite comparar su rendimiento en las mismas condiciones.
