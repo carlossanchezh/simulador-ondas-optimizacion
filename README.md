@@ -149,11 +149,15 @@ Esta condición establece un límite para el paso temporal y permite mantener la
 
 La simulación utiliza condiciones de **presión fija igual a cero en los límites del dominio**. Debido al stencil espacial de cuarto orden, los dos planos exteriores de cada eje permanecen sin actualizar durante la ejecución, conservando su valor inicial de presión.
 
-Cuando las ondas alcanzan los límites de la malla, podrían producirse reflexiones que hagan que parte de la perturbación vuelva a propagarse hacia el interior del dominio. Estas ondas reflejadas podrían superponerse con las originales e introducir interferencias en el campo de presión.
+Cuando las ondas alcanzan los límites de la malla, podrían producirse reflexiones que hagan que parte de la perturbación vuelva a propagarse hacia el interior del dominio. 
+
+> [!WARNING]
+> Estas ondas reflejadas podrían superponerse con las originales e introducir interferencias en el campo de presión.
 
 Este comportamiento debe tenerse en cuenta al interpretar los resultados, especialmente en simulaciones de larga duración o cuando la fuente se encuentra cerca de los límites del dominio.
 
-Para reducir la influencia de este comportamiento, se puede aumentar la extensión de la malla, alejando los límites de la región de interés y retrasando la llegada de posibles ondas reflejadas.
+> [!TIP]
+> Aumentar las dimensiones de la malla permite alejar los límites de la región de interés y reducir la influencia de las ondas reflejadas.
 
 ### Fuente de excitación
 
@@ -183,18 +187,7 @@ Por tanto, en el punto de la malla donde se encuentra la fuente, la ecuación de
 
 <br>
 
-$$
-p_{i,j,k}^{n+1}
-=
-2p_{i,j,k}^{n}
--
-p_{i,j,k}^{n-1}
-+
-c_{i,j,k}^{2}\Delta t^{2}
-\left(\nabla_h^{2}p^{n}\right)_{i,j,k}
-+
-\Delta t^{2}s(t_n)
-$$
+$$p_{i,j,k}^{n+1}=2p_{i,j,k}^{n}-p_{i,j,k}^{n-1}+c_{i,j,k}^{2}\Delta t^{2}(\nabla_h^{2}p^{n})_{i,j,k}+\Delta t^{2}s(t_n)$$
 
 Donde:
 
@@ -262,6 +255,9 @@ gcc -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/baseline/*.c 
 
 Esto genera el ejecutable `simulador` en el directorio raíz del proyecto.
 
+> [!NOTE]
+> Las opciones `-Wall`, `-Wextra` y `-Wpedantic` son opcionales, permiten mostrar advertencias durante la compilación.
+
 ### Ejecución
 
 Una vez compilado el proyecto, se puede iniciar el simulador mediante:
@@ -323,6 +319,9 @@ Los módulos comunes proporcionan las estructuras de datos y funcionalidades nec
 Una vez configurados los datos, `main` llama a `simulation`, que ejecuta el algoritmo de propagación utilizando la información proporcionada por los módulos comunes. 
 
 Finalmente, el módulo `output` se encarga de guardar los resultados de la simulación en un archivo CSV.
+
+> [!NOTE]
+> La separación entre módulos permite reutilizar las funcionalidades comunes y mantener independientes las distintas implementaciones del algoritmo.
 
 ### Gestión de memoria
 
