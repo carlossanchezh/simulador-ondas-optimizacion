@@ -33,7 +33,7 @@ int output_write_csv(const char *filename, const Grid *grid, const double *press
                 size_t index = grid_index(grid, x, y, z);
 
                 // Escribe las coordenadas y el valor de presión
-                if (fprintf(file, "%d,%d,%d,%.6f\n", x, y, z, pressure[index]) < 0) {
+                if (fprintf(file, "%d,%d,%d,%.15e\n", x, y, z, pressure[index]) < 0) {
                     fclose(file);
                     return 0;
                 }

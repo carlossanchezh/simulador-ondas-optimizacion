@@ -1,3 +1,6 @@
+#ifndef WAVE_H
+#define WAVE_H
+
 #include <stddef.h>
 
 // Valores de presión en los distintos instantes temporales
@@ -19,3 +22,5 @@ int wave_init(Wave *wave, size_t size);
 
 // Libera la memoria de los tres estados
 void wave_free(Wave *wave);
+
+#endif

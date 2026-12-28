@@ -1,3 +1,6 @@
+#ifndef GRID_H
+#define GRID_H
+
 #include <stddef.h>
 
 // Estructura de la malla tridimensional
@@ -23,3 +26,5 @@ size_t grid_size(const Grid *grid);
 
 // Convierte coordenadas 3D en un índice
 size_t grid_index(const Grid *grid, int x, int y, int z);
+
+#endif
