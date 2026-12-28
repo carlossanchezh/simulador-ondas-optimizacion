@@ -21,10 +21,10 @@ $$
 
 Donde:
 
-- $p$: presión acústica o campo de ondas.
+- $p$: presión acústica.
 - $t$: tiempo.
 - $x,y,z$: coordenadas espaciales.
-- $c(x,y,z)$: velocidad de propagación de la onda, variable según la posición.
+- $c(x,y,z)$: velocidad de propagación de la onda.
 
 > [!NOTE]
 > Las tres derivadas espaciales representan cómo varía la onda en cada dirección.
@@ -44,24 +44,27 @@ El modelo permite representar medios heterogéneos en los que la velocidad de pr
 
 La ecuación de onda se resuelve aproximando sus derivadas espaciales y temporales mediante el método de **diferencias finitas**.
 
-Para aproximar la variación espacial de la presión entre los puntos de la malla, se utiliza una aproximación de **cuarto orden**. Por ejemplo, en la dirección X:
+Para aproximar la variación espacial de la presión entre los puntos de la malla, se utiliza una aproximación de **cuarto orden**. Por ejemplo, en la dirección $x$:
 
 <br>
 
 $$
-\frac{\partial^2 p}{\partial x^2} \approx \frac{ -p_{i-2,j,k}+16p_{i-1,j,k} -30p_{i,j,k}+16p_{i+1,j,k} -p_{i+2,j,k} }{12\Delta x^2}
+\frac{\partial^2 p}{\partial x^2} \approx
+\frac{ -p_{i-2,j,k}^{n} +16p_{i-1,j,k}^{n} -30p_{i,j,k}^{n} +16p_{i+1,j,k}^{n} -p_{i+2,j,k}^{n}
+}{12\Delta x^2}
 $$
 
 Donde:
 
-- $p_{i,j,k}$: valor de la presión en el punto actual de la malla.
-- $p_{i-1,j,k}$ y $p_{i+1,j,k}$: valores de presión en los puntos vecinos de la dirección X.
-- $p_{i-2,j,k}$ y $p_{i+2,j,k}$: valores de presión en los puntos a dos posiciones del punto actual.
-- $i,j,k$: índices espaciales de la malla en las direcciones X, Y y Z.
-- $\Delta x$: distancia entre puntos consecutivos de la malla en la dirección X.
+- $p_{i,j,k}^{n}$: presión en el punto $(i,j,k)$ en el instante temporal $n$.
+- $p_{i-1,j,k}^{n}$ y $p_{i+1,j,k}^{n}$: presión en los puntos vecinos inmediatos en $x$.
+- $p_{i-2,j,k}^{n}$ y $p_{i+2,j,k}^{n}$: presión en los puntos situados a dos posiciones en $x$.
+- $i,j,k$: índices espaciales de la malla.
+- $n$: índice del instante temporal.
+- $\Delta x$: separación entre puntos consecutivos en la dirección $x$.
 
 > [!NOTE]
-> La misma aproximación se aplica en las direcciones Y y Z.
+> La misma aproximación se aplica en las direcciones $y$ y $z$.
 
 Para aproximar la evolución de la presión entre instantes de tiempo, se utiliza una aproximación de **segundo orden**:
 
@@ -73,11 +76,12 @@ $$
 
 Donde:
 
-- $p_{i,j,k}^{n}$: valor de la presión en el punto actual de la malla e instante de tiempo actual.
-- $p_{i,j,k}^{n+1}$: valor de la presión en el siguiente instante de tiempo.
-- $p_{i,j,k}^{n-1}$: valor de la presión en el instante de tiempo anterior.
+- $p_{i,j,k}^{n}$: presión en el punto $(i,j,k)$ en el instante temporal $n$.
+- $p_{i,j,k}^{n+1}$: presión en el siguiente instante temporal.
+- $p_{i,j,k}^{n-1}$: presión en el instante anterior.
+- $i,j,k$: índices espaciales de la malla.
 - $n$: índice del instante temporal.
-- $\Delta t$: intervalo de tiempo entre dos instantes consecutivos.
+- $\Delta t$: paso temporal de la simulación.
 
 Sustituyendo las aproximaciones espaciales y temporales en la ecuación de onda original y despejando la presión del siguiente instante, se obtiene la **ecuación de actualización temporal**:
 
@@ -89,15 +93,16 @@ $$
 
 Donde:
 
-- $p_{i,j,k}^{n}$: valor de la presión en el instante de tiempo actual.
-- $p_{i,j,k}^{n+1}$: valor de la presión en el siguiente instante de tiempo.
-- $p_{i,j,k}^{n-1}$: valor de la presión en el instante de tiempo anterior.
+- $p_{i,j,k}^{n}$: presión en el punto $(i,j,k)$ en el instante temporal $n$.
+- $p_{i,j,k}^{n+1}$: presión en el siguiente instante temporal.
+- $p_{i,j,k}^{n-1}$: presión en el instante anterior.
+- $c_{i,j,k}$: velocidad de propagación en el punto $(i,j,k)$.
+- $i,j,k$: índices espaciales de la malla.
 - $n$: índice del instante temporal.
-- $c_{i,j,k}$: velocidad de propagación de la onda en el punto actual de la malla.
-- $\Delta t$: intervalo de tiempo entre dos instantes consecutivos.
-- $(\nabla_h^2p^n)_{i,j,k}$: laplaciano espacial discretizado en el punto y el instante actual.
+- $\Delta t$: paso temporal de la simulación.
+- $(\nabla_h^2p^n)_{i,j,k}$: laplaciano discreto de la presión en el instante actual.
 
-El **laplaciano espacial discretizado** se calcula sumando las aproximaciones de cuarto orden en las tres direcciones espaciales:
+El **laplaciano espacial discretizado** $(\nabla_h^2p^n)_{i,j,k}$ se obtiene mediante la siguiente expresión:
 
 <br>
 
@@ -112,15 +117,12 @@ $$
 \end{aligned}
 $$
 
-Donde:
+<br>
 
-- $(\nabla_h^2p^n)_{i,j,k}$: laplaciano espacial discretizado en el punto actual.
-- $\Delta x$: distancia entre puntos consecutivos de la malla en el eje X.
-- $\Delta y$: distancia entre puntos consecutivos de la malla en el eje Y.
-- $\Delta z$: distancia entre puntos consecutivos de la malla en el eje Z.
-- $p^n_{i\pm1,j,k}$, $p^n_{i,j\pm1,k}$ y $p^n_{i,j,k\pm1}$: valores de presión vecinos en el instante actual.
-- $p^n_{i\pm2,j,k}$, $p^n_{i,j\pm2,k}$ y $p^n_{i,j,k\pm2}$: valores de presión a dos posiciones en el instante actual.
-- $n$: instante temporal en el que se calcula el laplaciano.
+El laplaciano espacial resultante se utiliza en la ecuación de actualización temporal para determinar la contribución de la propagación de la onda en cada punto de la malla.
+
+> [!NOTE]
+> La expresión suma las aproximaciones de cuarto orden de las derivadas espaciales en $x$, $y$ y $z$.
 
 ### Estabilidad numérica
 
@@ -134,20 +136,18 @@ $$
 
 Donde:
 
-- $\Delta t$: intervalo de tiempo entre dos instantes consecutivos.
-- $c_{\max}$: velocidad máxima de propagación de la onda en el medio.
-- $\Delta x$: distancia entre dos puntos consecutivos de la malla en el eje X.
-- $\Delta y$: distancia entre dos puntos consecutivos de la malla en el eje Y.
-- $\Delta z$: distancia entre dos puntos consecutivos de la malla en el eje Z.
+- $\Delta t$: paso temporal de la simulación.
+- $c_{\max}$: velocidad máxima de propagación en el modelo.
+- $\Delta x$, $\Delta y$ y $\Delta z$: separaciones entre puntos de la malla en $x$, $y$ y $z$.
 
 Esta condición establece un límite para el paso temporal y permite mantener la estabilidad numérica de la simulación.
 
 > [!NOTE]
-> En la implementación se aplica un factor de seguridad de 0,9 sobre el límite temporal calculado para utilizar un paso de tiempo más conservador.
+> En la implementación se utiliza el 90 % del límite establecido por la condición CFL, manteniendo un margen de seguridad frente a posibles inestabilidades numéricas.
 
 ### Condiciones de frontera
 
-La simulación utiliza condiciones de **presión fija igual a cero en los límites del dominio**. Debido al stencil espacial de cuarto orden, los dos planos exteriores de cada eje permanecen sin actualizar durante la ejecución, conservando su valor inicial de presión.
+La simulación utiliza condiciones de **presión fija igual a cero en los límites del dominio**. Debido al stencil espacial de cuarto orden, los dos planos de puntos más próximos a cada límite permanecen sin actualizar durante la ejecución, conservando su valor inicial de presión.
 
 Cuando las ondas alcanzan los límites de la malla, podrían producirse reflexiones que hagan que parte de la perturbación vuelva a propagarse hacia el interior del dominio. 
 
@@ -161,7 +161,7 @@ Este comportamiento debe tenerse en cuenta al interpretar los resultados, especi
 
 ### Fuente de excitación
 
-La propagación de las ondas se inicia mediante una **fuente puntual** que introduce una perturbación en el medio. Para modelar esta fuente se utiliza la **función de Ricker**, que permite generar un pulso con una forma de onda adecuada para simular una excitación acústica:
+La propagación de las ondas se inicia mediante una **fuente puntual** que introduce una perturbación en el medio. Para modelar esta fuente se utiliza la **función de Ricker**:
 
 <br>
 
@@ -177,29 +177,19 @@ Donde:
 - $t_0$: tiempo de retardo de la fuente.
 - $t$: tiempo actual de simulación.
 
-La perturbación generada por la fuente se incorpora a la ecuación de actualización temporal mediante el término:
+La perturbación generada por la fuente se incorpora a la ecuación de actualización temporal mediante el término $\Delta t^2 s(t_n)$. Por tanto, la ecuación de actualización en dicho punto queda:
 
-$$
-\Delta t^2 s(t_n)
-$$
-
-Por tanto, en el punto de la malla donde se encuentra la fuente, la ecuación de actualización queda:
 
 <br>
 
 $$p_{i,j,k}^{n+1}=2p_{i,j,k}^{n}-p_{i,j,k}^{n-1}+c_{i,j,k}^{2}\Delta t^{2}(\nabla_h^{2}p^{n})_{i,j,k}+\Delta t^{2}s(t_n)$$
 
-Donde:
+<br>
 
-- $p_{i,j,k}^{n}$: valor de la presión en el instante de tiempo actual.
-- $p_{i,j,k}^{n+1}$: valor de la presión en el siguiente instante de tiempo.
-- $p_{i,j,k}^{n-1}$: valor de la presión en el instante de tiempo anterior.
-- $n$: índice del instante temporal.
-- $c_{i,j,k}$: velocidad de propagación de la onda en el punto actual de la malla.
-- $\Delta t$: intervalo de tiempo entre dos instantes consecutivos.
-- $(\nabla_h^2p^n)_{i,j,k}$: laplaciano espacial discretizado en el punto y el instante actual.
-- $s(t_n)$: valor de la perturbación generada por la función de Ricker en el instante actual.
-- $t_n=n\Delta t$: instante temporal actual.
+Esta modificación de la ecuación de actualización permite incorporar la perturbación generada por la fuente en el punto donde está situada.
+
+> [!NOTE]
+> En el resto de puntos de la malla, la actualización se realiza sin añadir el término de la fuente.
 
 ### Implementación y optimización
 
@@ -256,7 +246,7 @@ gcc -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/baseline/*.c 
 Esto genera el ejecutable `simulador` en el directorio raíz del proyecto.
 
 > [!NOTE]
-> Las opciones `-Wall`, `-Wextra` y `-Wpedantic` son opcionales, permiten mostrar advertencias durante la compilación.
+> Las opciones `-Wall`, `-Wextra` y `-Wpedantic` permiten mostrar advertencias durante la compilación.
 
 ### Ejecución
 
@@ -273,16 +263,21 @@ Durante la ejecución, el programa solicita los parámetros necesarios para conf
 - Coordenadas de la fuente de excitación.
 - Frecuencia y tiempo de retardo de la fuente.
 
+> [!TIP]
+> Se pueden realizar varias ejecuciones con los mismos parámetros, aumentando el número de pasos temporales, para observar cómo evoluciona la propagación de las ondas.
+
 ### Archivo de salida
 
 Al finalizar la simulación, se genera un archivo **CSV** con los valores de presión del último paso temporal en cada punto de la malla.
 
 El archivo contiene las siguientes columnas:
 
-- `x`, `y`, `z`: coordenadas del punto de la malla.
-- `pressure`: valor de la presión acústica en ese punto.
+- `x`: coordenada del punto en la dirección X.
+- `y`: coordenada del punto en la dirección Y.
+- `z`: coordenada del punto en la dirección Z.
+- `pressure`: presión en el punto.
 
-El archivo se genera en el directorio desde el que se ejecuta el simulador.
+El archivo se genera con el nombre `resultado.csv` en el directorio desde el que se ejecuta el simulador.
 
 ## Arquitectura
 
@@ -292,8 +287,8 @@ El programa está desarrollado siguiendo una arquitectura modular, en la que cad
 
 Los módulos se distribuyen en dos grupos:
 
-- **Módulos comunes:** contienen las funcionalidades comunes utilizadas por las distintas implementaciones del simulador.
-- **Módulos de implementación:** contienen el programa principal y el algoritmo de propagación de cada implementación del simulador.
+- **Módulos comunes:** agrupan las funcionalidades compartidas por las distintas implementaciones del simulador, evitando duplicar código.
+- **Módulos de implementación:** contienen el código específico de cada versión del simulador, incluyendo el programa principal y el algoritmo de propagación de las ondas.
 
 #### Módulos comunes
 
