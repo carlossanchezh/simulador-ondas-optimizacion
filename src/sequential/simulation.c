@@ -8,20 +8,19 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
         return 0;
     }
 
+    //Calcular una sola vez los valores que no cambian durante la simulacion
+    const double coef_x = 1.0 / (12.0 * grid->dx * grid->dx);
+    const double coef_y = 1.0 / (12.0 * grid->dy * grid->dy);
+    const double coef_z = 1.0 / (12.0 * grid->dz * grid->dz);
+    const double dt2 = dt * dt;
+
+    //Obtener el indice de la posicion de la fuente de la malla
+    const size_t source_index = grid_index(grid, source->x, source->y, source->z);
+
     // TODO: Aplicar temporal tiling para procesar varios pasos temporales mediante bloques.
 
     // Recorrer los pasos temporales de la simulacion
     for (int n = 0; n < nt; n++) {
-
-        // Calcular el instante temporal actual
-        double time = n * dt;
-
-        // Calcular el valor de la fuente en el instante actual
-        double source_value = source_ricker(source, time);
-
-        // Obtener el índice de la posición de la fuente en la malla
-        size_t source_index = grid_index(grid, source->x, source->y, source->z);
-
         // TODO: Aplicar spatial tiling para dividir el recorrido de la malla en bloques tridimensionales.
 
         // Recorrer los puntos interiores de la malla
@@ -36,37 +35,30 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
                     // Obtener el índice del punto actual de la malla
                     size_t index = grid_index(grid, x, y, z);
 
-                    // Cuadrado de los espaciamientos
-                    double dx2 = grid->dx * grid->dx;
-                    double dy2 = grid->dy * grid->dy;
-                    double dz2 = grid->dz * grid->dz;
-
-                    // Calcular la derivada segunda en X mediante diferencias finitas de cuarto orden
+                    // Calcular las derivadas segundas mediante diferencias finitas de cuarto orden
                     double d2p_dx2 = (
                         -wave->current[grid_index(grid, x + 2, y, z)]
                         + 16.0 * wave->current[grid_index(grid, x + 1, y, z)]
                         - 30.0 * wave->current[index]
                         + 16.0 * wave->current[grid_index(grid, x - 1, y, z)]
                         - wave->current[grid_index(grid, x - 2, y, z)]
-                    ) / (12.0 * dx2);
+                    ) * coef_x;
 
-                    // Calcular la derivada segunda en Y mediante diferencias finitas de cuarto orden
                     double d2p_dy2 = (
                         -wave->current[grid_index(grid, x, y + 2, z)]
                         + 16.0 * wave->current[grid_index(grid, x, y + 1, z)]
                         - 30.0 * wave->current[index]
                         + 16.0 * wave->current[grid_index(grid, x, y - 1, z)]
                         - wave->current[grid_index(grid, x, y - 2, z)]
-                    ) / (12.0 * dy2);
+                    ) * coef_y;
 
-                    // Calcular la derivada segunda en Z mediante diferencias finitas de cuarto orden
                     double d2p_dz2 = (
                         -wave->current[grid_index(grid, x, y, z + 2)]
                         + 16.0 * wave->current[grid_index(grid, x, y, z + 1)]
                         - 30.0 * wave->current[index]
                         + 16.0 * wave->current[grid_index(grid, x, y, z - 1)]
                         - wave->current[grid_index(grid, x, y, z - 2)]
-                    ) / (12.0 * dz2);
+                    ) * coef_z;
 
                     // Calcular el laplaciano de la presion
                     double laplacian = d2p_dx2 + d2p_dy2 + d2p_dz2;
@@ -75,15 +67,14 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
                     double velocity = model->velocity[index];
 
                     // Calcular la presion en el siguiente instante temporal
-                    wave->next[index] = 2.0 * wave->current[index] - wave->previous[index] + velocity * velocity * dt * dt * laplacian;
+                    wave->next[index] = 2.0 * wave->current[index] - wave->previous[index] + velocity * velocity * dt2 * laplacian;
 
-                    // Aplicar la fuente en su posición
-                    if (index == source_index) {
-                        wave->next[index] += dt * dt * source_value;
-                    }
                 }
             }
         }
+
+        //Aplicar la fuente en su posición, fuera de los bucles espaciales
+        wave->next[source_index] += dt2 * source_ricker(source, n * dt);
 
         // Actualizar los campos de presion
         double *temp = wave->previous;
