@@ -12,6 +12,11 @@
 #define BLOCK_Z 32
 #endif
 
+// Numero de pasos temporales de cada bloque
+#ifndef BLOCK_T
+#define BLOCK_T 4
+#endif
+
 //Valores constantes del stencil durante toda la simulacion
 typedef struct{
     // distancia en memoria entre puntos vecinos en Y y en Z
@@ -29,6 +34,10 @@ typedef struct{
 
 static inline int min_int(int a, int b){
     return a < b ? a : b;
+}
+
+static inline int max_int(int a, int b){
+    return a > b ? a : b;
 }
 
 // Calcula la presion de un punto en el siguiente instante temporal
@@ -86,37 +95,57 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
     // Obtener el indice de la posicion de la fuente de la malla
     const size_t source_index = grid_index(grid, source->x, source->y, source->z);
 
-    // TODO: Aplicar temporal tiling para procesar varios pasos temporales mediante bloques.
+    // Recorrer los bloques temporales
+    for (int nb = 0; nb < nt; nb += BLOCK_T){
+        int steps = min_int(BLOCK_T, nt - nb);
+        // Los bloques se desplazan 2 puntos por paso asi que hay que alargar el recorrido para cubrir el final de la malla
+        int extra = 2 * (steps - 1);
 
-    // Recorrer los pasos temporales de la simulacion
-    for (int n = 0; n < nt; n++) {
-        // Dividir los puntos interiores de la malla en bloques tridimensionales
-        for(int zb = 2; zb < grid->nz - 2; zb += BLOCK_Z){
-            for(int yb = 2; yb < grid->ny - 2; yb += BLOCK_Y){
-                for(int xb = 2; xb < grid->nx - 2; xb += BLOCK_X){
+        for (int zb = 2; zb < grid->nz - 2 + extra; zb += BLOCK_Z){
+            for (int yb = 2; yb < grid->ny - 2 + extra; yb += BLOCK_Y){
+                for (int xb = 2; xb < grid->nx - 2 + extra; xb += BLOCK_X){
 
-                    int z_end = min_int(zb + BLOCK_Z, grid->nz - 2);
-                    int y_end = min_int(yb + BLOCK_Y, grid->ny - 2);
-                    int x_end = min_int(xb + BLOCK_X, grid->nx - 2);
+                    // Avanzar varios pasos temporales sobre el mismo bloque espacial
+                    for (int s = 0; s < steps; s++){
+                        // Los dos campos se alternan. En los pasos impares se intercambian sus papeles
+                        double *current = s % 2 == 0 ? wave->current : wave->previous;
+                        double *next = s % 2 == 0 ? wave->previous : wave->current;
+                        //Desplazar el bloque para que los vecinos necesarios ya esten calculados
+                        int shift = 2 * s;
 
-                    //Procesar las filas del bloque actual
-                    for(int z = zb; z < z_end; z++){
-                        for(int y = yb; y < y_end; y++){
-                            size_t row = grid_index(grid, 0, y, z);
-                            update_row(&stencil, model->velocity, wave->current, wave->previous, row + xb, row + x_end);
+                        int z_start = max_int(zb - shift, 2);
+                        int y_start = max_int(yb - shift, 2);
+                        int x_start = max_int(xb - shift, 2);
+
+                        int z_end = min_int(zb - shift + BLOCK_Z, grid->nz - 2);
+                        int y_end = min_int(yb - shift + BLOCK_Y, grid->ny - 2);
+                        int x_end = min_int(xb - shift + BLOCK_X, grid->nx - 2);
+
+                        // El bloque desplazado puede quedar fuera de la malla en X
+                        if (x_start >= x_end){
+                            continue;
+                        }
+
+                        for (int z = z_start; z < z_end; z++){
+                            for (int y = y_start; y < y_end; y++){
+                                size_t row = grid_index(grid, 0, y, z);
+                                update_row(&stencil, model->velocity, current, next, row + x_start, row + x_end);
+                            }
+                        }
+                        // Aplicar la fuente si pertenece a este bloque
+                        if (source->z >= z_start && source->z < z_end && source->y >= y_start && source->y < y_end && source->x >= x_start && source->x < x_end){
+                            next[source_index] += stencil.dt2 * source_ricker(source, (nb + s) * dt);
                         }
                     }
                 }
             }
         }
-
-        //Aplicar la fuente en su posición, fuera de los bucles espaciales
-        wave->previous[source_index] += stencil.dt2 * source_ricker(source, n * dt);
-
-        // El campo anterior contiene ahora el siguiente instante
-        double *temp = wave->previous;
-        wave->previous = wave->current;
-        wave->current = temp;
+        // Tras un numero impar de pasos el ultimo instante calculado esta en el campo anterior
+        if (steps % 2 != 0){
+            double *temp = wave->previous;
+            wave->previous = wave->current;
+            wave->current = temp;
+        }
     }
 
     return 1;
