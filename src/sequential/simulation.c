@@ -46,10 +46,19 @@ static inline void update_point(const Stencil *stencil, const double *restrict v
     next[index] = 2.0 * current[index] - previous[index] + velocity[index] * velocity[index] * stencil->dt2 * laplacian;
 }
 
-// Actualiza los puntos consecutivos de una fila, desde first hasta last (sin incluirlo)
+// Actualiza los puntos consecutivos de una fila desde first hasta last sin incluirlo
 static void update_row(const Stencil *stencil, const double *restrict velocity, const double *restrict previous, const double *restrict current, double *restrict next, size_t first, size_t last) {
-    // TODO: Aplicar loop unrolling para procesar varios puntos de la malla en cada iteracion
-    for (size_t index = first; index < last; index++) {
+    size_t index = first;
+
+    // Procesar 4 puntos en cada iteracion
+    for(; index + 4 <= last; index += 4){
+        update_point(stencil, velocity, previous, current, next, index);
+        update_point(stencil, velocity, previous, current, next, index + 1);
+        update_point(stencil, velocity, previous, current, next, index + 2);
+        update_point(stencil, velocity, previous, current, next, index + 3);
+    }
+    // Procesar los puntos restantes
+    for (; index < last; index++) {
         update_point(stencil, velocity, previous, current, next, index);
     }
 }
