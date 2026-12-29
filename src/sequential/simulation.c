@@ -1,4 +1,6 @@
 #include "simulation.h"
+#include <stdlib.h>
+#include <string.h>
 // Tamaño de los bloques en cada dimension
 #ifndef BLOCK_X
 #define BLOCK_X 256
@@ -16,6 +18,9 @@
 #ifndef BLOCK_T
 #define BLOCK_T 4
 #endif
+
+// Alineacion de los campos de presion igual al tamaño de una linea cache
+#define CACHE_LINE 64
 
 //Valores constantes del stencil durante toda la simulacion
 typedef struct{
@@ -40,6 +45,23 @@ static inline int max_int(int a, int b){
     return a > b ? a : b;
 }
 
+// Sustituye un campo de presion por una copia alineada a linea de cache
+static int align_field(double **field, size_t size){
+    // calculamos tamaño multiplo de la alineacion para usar alligned_alloc
+    size_t bytes = size * sizeof(double);
+    size_t aligned_bytes = (bytes + CACHE_LINE - 1) / CACHE_LINE * CACHE_LINE;
+
+    double *aligned = aligned_alloc(CACHE_LINE, aligned_bytes);
+    if(aligned == NULL){
+        return 0;
+    }
+    memcpy(aligned, *field, bytes);
+    free(*field);
+    *field = aligned;
+
+    return 1;
+}
+
 // Calcula la presion de un punto en el siguiente instante temporal
 // Al entrar next contiene la presion del instante anterior que se sobrescribe con la del siguiente
 static inline void update_point(const Stencil *stencil, const double *restrict velocity, const double *restrict current, double *restrict next, size_t index) {
@@ -61,7 +83,7 @@ static void update_row(const Stencil *stencil, const double *restrict velocity, 
     size_t index = first;
 
     // Procesar cuatro puntos en cada iteracion
-    for (; index + 4 <= last; index += 4) {
+    for(; index + 4 <= last; index += 4){
         update_point(stencil, velocity, current, next, index);
         update_point(stencil, velocity, current, next, index + 1);
         update_point(stencil, velocity, current, next, index + 2);
@@ -69,7 +91,7 @@ static void update_row(const Stencil *stencil, const double *restrict velocity, 
     }
 
     // Procesar los puntos restantes
-    for (; index < last; index++) {
+    for(; index < last; index++){
         update_point(stencil, velocity, current, next, index);
     }
 }
@@ -79,6 +101,11 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
 
     // Comprobar los datos necesarios para ejecutar la simulacion
     if (grid == NULL || model == NULL || source == NULL || wave == NULL || model->velocity == NULL || wave->previous == NULL || wave->current == NULL || wave->next == NULL ||nt <= 0 || dt <= 0.0) {
+        return 0;
+    }
+
+    // Alinear los dos campos de presión que utiliza el algoritmo
+    if(!align_field(&wave->previous, grid_size(grid)) || !align_field(&wave->current, grid_size(grid))){
         return 0;
     }
 
