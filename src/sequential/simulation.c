@@ -1,4 +1,16 @@
 #include "simulation.h"
+// Tamaño de los bloques en cada dimension
+#ifndef BLOCK_X
+#define BLOCK_X 256
+#endif
+
+#ifndef BLOCK_Y
+#define BLOCK_Y 32
+#endif
+
+#ifndef BLOCK_Z
+#define BLOCK_Z 32
+#endif
 
 //Valores constantes del stencil durante toda la simulacion
 typedef struct{
@@ -14,6 +26,10 @@ typedef struct{
     // Cuadrado del paso temporal
     double dt2;
 } Stencil;
+
+static inline int min_int(int a, int b){
+    return a < b ? a : b;
+}
 
 // Calcula la presion de un punto en el siguiente instante temporal
 static inline void update_point(const Stencil *stencil, const double *restrict velocity, const double *restrict previous, const double *restrict current, double *restrict next, size_t index) {
@@ -63,14 +79,23 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
 
     // Recorrer los pasos temporales de la simulacion
     for (int n = 0; n < nt; n++) {
-        // TODO: Aplicar spatial tiling para dividir el recorrido de la malla en bloques tridimensionales.
+        // Dividir los puntos interiores de la malla en bloques tridimensionales
+        for(int zb = 2; zb < grid->nz - 2; zb += BLOCK_Z){
+            for(int yb = 2; yb < grid->ny - 2; yb += BLOCK_Y){
+                for(int xb = 2; xb < grid->nx - 2; xb += BLOCK_X){
 
-        // Recorrer los puntos interiores de la malla
-        for (int z = 2; z < grid->nz - 2; z++) {
+                    int z_end = min_int(zb + BLOCK_Z, grid->nz - 2);
+                    int y_end = min_int(yb + BLOCK_Y, grid->ny - 2);
+                    int x_end = min_int(xb + BLOCK_X, grid->nx - 2);
 
-            for (int y = 2; y < grid->ny - 2; y++) {
-                size_t row = grid_index(grid, 0, y, z);
-                update_row(&stencil, model->velocity, wave->previous, wave->current, wave->next, row + 2, row + grid->nx -2);
+                    //Procesar las filas del bloque actual
+                    for(int z = zb; z < z_end; z++){
+                        for(int y = yb; y < y_end; y++){
+                            size_t row = grid_index(grid, 0, y, z);
+                            update_row(&stencil, model->velocity, wave->previous, wave->current, wave->next, row + xb, row + x_end);
+                        }
+                    }
+                }
             }
         }
 
