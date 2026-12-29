@@ -32,7 +32,8 @@ static inline int min_int(int a, int b){
 }
 
 // Calcula la presion de un punto en el siguiente instante temporal
-static inline void update_point(const Stencil *stencil, const double *restrict velocity, const double *restrict previous, const double *restrict current, double *restrict next, size_t index) {
+// Al entrar next contiene la presion del instante anterior que se sobrescribe con la del siguiente
+static inline void update_point(const Stencil *stencil, const double *restrict velocity, const double *restrict current, double *restrict next, size_t index) {
     const size_t sy = stencil->stride_y;
     const size_t sz = stencil->stride_z;
 
@@ -43,23 +44,24 @@ static inline void update_point(const Stencil *stencil, const double *restrict v
 
     double laplacian = d2p_dx2 + d2p_dy2 + d2p_dz2;
 
-    next[index] = 2.0 * current[index] - previous[index] + velocity[index] * velocity[index] * stencil->dt2 * laplacian;
+    next[index] = 2.0 * current[index] - next[index] + velocity[index] * velocity[index] * stencil->dt2 * laplacian;
 }
 
 // Actualiza los puntos consecutivos de una fila desde first hasta last sin incluirlo
-static void update_row(const Stencil *stencil, const double *restrict velocity, const double *restrict previous, const double *restrict current, double *restrict next, size_t first, size_t last) {
+static void update_row(const Stencil *stencil, const double *restrict velocity, const double *restrict current, double *restrict next, size_t first, size_t last) {
     size_t index = first;
 
-    // Procesar 4 puntos en cada iteracion
-    for(; index + 4 <= last; index += 4){
-        update_point(stencil, velocity, previous, current, next, index);
-        update_point(stencil, velocity, previous, current, next, index + 1);
-        update_point(stencil, velocity, previous, current, next, index + 2);
-        update_point(stencil, velocity, previous, current, next, index + 3);
+    // Procesar cuatro puntos en cada iteracion
+    for (; index + 4 <= last; index += 4) {
+        update_point(stencil, velocity, current, next, index);
+        update_point(stencil, velocity, current, next, index + 1);
+        update_point(stencil, velocity, current, next, index + 2);
+        update_point(stencil, velocity, current, next, index + 3);
     }
+
     // Procesar los puntos restantes
     for (; index < last; index++) {
-        update_point(stencil, velocity, previous, current, next, index);
+        update_point(stencil, velocity, current, next, index);
     }
 }
 
@@ -101,7 +103,7 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
                     for(int z = zb; z < z_end; z++){
                         for(int y = yb; y < y_end; y++){
                             size_t row = grid_index(grid, 0, y, z);
-                            update_row(&stencil, model->velocity, wave->previous, wave->current, wave->next, row + xb, row + x_end);
+                            update_row(&stencil, model->velocity, wave->current, wave->previous, row + xb, row + x_end);
                         }
                     }
                 }
@@ -109,13 +111,12 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
         }
 
         //Aplicar la fuente en su posición, fuera de los bucles espaciales
-        wave->next[source_index] += stencil.dt2 * source_ricker(source, n * dt);
+        wave->previous[source_index] += stencil.dt2 * source_ricker(source, n * dt);
 
-        // Actualizar los campos de presion
+        // El campo anterior contiene ahora el siguiente instante
         double *temp = wave->previous;
         wave->previous = wave->current;
-        wave->current = wave->next;
-        wave->next = temp;
+        wave->current = temp;
     }
 
     return 1;
