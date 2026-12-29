@@ -248,6 +248,21 @@ Esto genera el ejecutable `simulador` en el directorio raíz del proyecto.
 > [!NOTE]
 > Las opciones `-Wall`, `-Wextra` y `-Wpedantic` permiten mostrar advertencias durante la compilación.
 
+La implementación secuencial optimizada se compila de la misma forma, activando las optimizaciones del compilador:
+
+```bash
+gcc -std=c23 -O3 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/sequential/*.c -lm -o simulador_secuencial
+```
+
+Los tamaños de los bloques se pueden modificar al compilar, sin cambiar el código. Por ejemplo:
+
+```bash
+gcc -std=c23 -O3 -DBLOCK_X=512 -DBLOCK_Y=64 -DBLOCK_Z=64 -DBLOCK_T=8 -Iinclude src/common/*.c src/sequential/*.c -lm -o simulador_secuencial
+```
+
+> [!IMPORTANT]
+> Para comparar el rendimiento de las implementaciones, todas deben compilarse con las mismas opciones de optimización.
+
 ### Ejecución
 
 Una vez compilado el proyecto, se puede iniciar el simulador mediante:
@@ -335,3 +350,17 @@ El proyecto contempla tres implementaciones del simulador:
 - **Paralela:** versión que utiliza OpenMP para distribuir el cálculo entre varios hilos de ejecución.
 
 Las tres implementaciones comparten los módulos comunes y mantienen el mismo modelo físico y esquema numérico, lo que permite comparar su rendimiento en las mismas condiciones.
+
+### Optimizaciones secuenciales
+
+La implementación secuencial mantiene los resultados del baseline, salvo diferencias de redondeo, y aplica las siguientes técnicas:
+
+| Técnica | Descripción |
+|---|---|
+| Cálculo previo de constantes | Los coeficientes que no cambian se calculan una sola vez, fuera de los bucles. |
+| Cálculo por filas | Se accede a los vecinos mediante desplazamientos fijos y punteros `restrict`, lo que facilita la vectorización automática. |
+| Spatial tiling | La malla se recorre en bloques tridimensionales para mejorar la localidad de los datos. |
+| Loop unrolling | Se procesan cuatro puntos en cada iteración del bucle interior. |
+| Reutilización de campos | El siguiente instante se escribe sobre el anterior, por lo que el algoritmo utiliza dos campos de presión en lugar de tres. |
+| Temporal tiling | Se avanzan varios pasos temporales sobre cada bloque, que se desplaza dos puntos por paso para respetar las dependencias. |
+| Alineamiento de memoria | Los campos de presión se alinean a 64 bytes, el tamaño habitual de una línea de caché. |
