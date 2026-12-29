@@ -1,0 +1,30 @@
+
+name: Build Parallel
+
+on:
+  push:
+    branches: [main, develop, parallel]
+
+  pull_request:
+    branches: [main, develop, parallel]
+
+permissions:
+  contents: read
+
+jobs:
+  build-parallel:
+    name: Build parallel
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-15
+
+      - name: Compile parallel
+        run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/parallel/*.c -lm -o parallel
+
