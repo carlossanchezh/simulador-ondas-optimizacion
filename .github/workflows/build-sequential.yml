@@ -1,0 +1,29 @@
+
+name: Build Sequential
+
+on:
+  push:
+    branches: [main, develop, sequential]
+
+  pull_request:
+    branches: [main, develop, sequential]
+
+permissions:
+  contents: read
+
+jobs:
+  build-sequential:
+    name: Build sequential
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-15
+
+      - name: Compile sequential
+        run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/sequential/*.c -lm -o sequential
