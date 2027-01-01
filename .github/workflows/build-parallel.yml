@@ -28,3 +28,18 @@ jobs:
       - name: Compile parallel OpenMP
         run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -fopenmp -Iinclude src/common/*.c src/parallel-openmp/*.c -lm -o parallel-openmp
 
+  build-parallel-mpi:
+    name: Build parallel MPI
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install MPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openmpi-bin libopenmpi-dev
+
+      - name: Compile parallel MPI
+        run: mpicc -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/parallel-mpi/*.c -lm -o parallel-mpi
