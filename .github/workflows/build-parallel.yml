@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  build-parallel:
-    name: Build parallel
+  build-parallel-openmp:
+    name: Build parallel OpenMP
     runs-on: ubuntu-26.04
 
     steps:
@@ -25,6 +25,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-15
 
-      - name: Compile parallel
-        run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -Iinclude src/common/*.c src/parallel/*.c -lm -o parallel
+      - name: Compile parallel OpenMP
+        run: gcc-15 -std=c23 -Wall -Wextra -Wpedantic -fopenmp -Iinclude src/common/*.c src/parallel-openmp/*.c -lm -o parallel-openmp
 
