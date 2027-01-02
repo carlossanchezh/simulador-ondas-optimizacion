@@ -1,4 +1,5 @@
 #include "simulation.h"
+#include <mpi.h>
 
 // Ejecuta la simulación de propagación de ondas durante nt pasos temporales
 int simulate(const Grid *grid, const Model *model, const Source *source, Wave *wave, int nt, double dt) {
@@ -7,6 +8,35 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
     if (grid == NULL || model == NULL || source == NULL || wave == NULL || model->velocity == NULL || wave->previous == NULL || wave->current == NULL || wave->next == NULL ||nt <= 0 || dt <= 0.0) {
         return 0;
     }
+
+    // Identificador del proceso y número total de procesos
+    int rank, size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+
+    // Información sobre la comunicación
+    MPI_Status status;
+
+    // Planos interiores a repartir (excluye extremos)
+    int planes = grid->nz - 4;
+
+    // Comprobar si hay planos suficientes a repartir entre los procesos
+    if (size > 1 && planes < 2 * size) {
+        return 0;
+    }
+
+    // Planos por proceso
+    int base = planes / size;
+
+    // Planos sobrantes
+    int rest = planes % size;
+
+    // Planos [start, end) asignados a proceso
+    int start = 2 + rank * base + (rank < rest ? rank : rest);
+    int end = start + base + (rank < rest ? 1 : 0);
+
+    // Número de puntos de un plano
+    int plane = grid->nx * grid->ny;
 
     // Recorrer los pasos temporales de la simulacion
     for (int n = 0; n < nt; n++) {
@@ -20,8 +50,8 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
         // Obtener el índice de la posición de la fuente en la malla
         size_t source_index = grid_index(grid, source->x, source->y, source->z);
 
-        // Recorrer los puntos interiores de la malla
-        for (int z = 2; z < grid->nz - 2; z++) {
+        // Cada proceso recorre sus planos asignados
+        for (int z = start; z < end; z++) {
 
             for (int y = 2; y < grid->ny - 2; y++) {
 
@@ -79,11 +109,50 @@ int simulate(const Grid *grid, const Model *model, const Source *source, Wave *w
             }
         }
 
+        // Preparar las solicitudes para el intercambio de planos con vecinos
+        MPI_Request requests[4];
+
+        // Contar comunicaciones abiertas
+        int num_requests = 0;
+
+        // Intercambiar dos planos con el proceso anterior
+        if (rank > 0) {
+            MPI_Irecv(&wave->next[(start - 2) * plane], 2 * plane, MPI_DOUBLE, rank - 1, 0, MPI_COMM_WORLD, &requests[num_requests++]);
+            MPI_Isend(&wave->next[start * plane], 2 * plane, MPI_DOUBLE, rank - 1, 0, MPI_COMM_WORLD, &requests[num_requests++]);
+        }
+
+        // Intercambiar dos planos con el proceso posterior
+        if (rank < size - 1) {
+            MPI_Irecv(&wave->next[end * plane], 2 * plane, MPI_DOUBLE, rank + 1, 0, MPI_COMM_WORLD, &requests[num_requests++]);
+            MPI_Isend(&wave->next[(end - 2) * plane], 2 * plane, MPI_DOUBLE, rank + 1, 0, MPI_COMM_WORLD, &requests[num_requests++]);
+        }
+
+        // Esperar a que finalicen todas las comunicaciones
+        for (int i = 0; i < num_requests; i++) {
+            MPI_Wait(&requests[i], &status);
+        }
+
         // Actualizar los campos de presion
         double *temp = wave->previous;
         wave->previous = wave->current;
         wave->current = wave->next;
         wave->next = temp;
+    }
+
+    // Enviar los resultados al proceso 0
+    if (rank != 0) {
+
+        MPI_Send(&wave->current[start * plane], (end - start) * plane, MPI_DOUBLE, 0, 1, MPI_COMM_WORLD);
+
+    } else {
+
+        for (int p = 1; p < size; p++) {
+
+            int p_start = 2 + p * base + (p < rest ? p : rest);
+            int p_planes = base + (p < rest ? 1 : 0);
+
+            MPI_Recv(&wave->current[p_start * plane], p_planes * plane, MPI_DOUBLE, p, 1, MPI_COMM_WORLD, &status);
+        }
     }
 
     return 1;
